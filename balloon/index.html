@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>眼動儀遊戲 - 氣球數數</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: "PingFang HK", "Noto Sans CJK TC", "Noto Sans TC", "Microsoft JhengHei", Arial, sans-serif;
+            background: #000000;
+            user-select: none;
+        }
+
+        body {
+            position: relative;
+        }
+
+        #startPage {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #000000;
+        }
+
+        .start-balloon {
+            height: min(52vh, 480px);
+            width: auto;
+            aspect-ratio: 220 / 300;
+            display: block;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            cursor: pointer;
+            line-height: 0;
+            font-size: 0;
+            animation: float 3s ease-in-out infinite;
+            filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.35));
+        }
+
+        .start-balloon:focus {
+            outline: none;
+        }
+
+        .start-balloon:focus-visible {
+            outline: 3px solid #ffffff;
+            outline-offset: 10px;
+        }
+
+        .start-balloon svg,
+        .balloon svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+            pointer-events: none;
+            overflow: visible;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-16px); }
+        }
+
+        #gamePage {
+            position: absolute;
+            inset: 0;
+            display: none;
+            background: #000000;
+        }
+
+        .game-container {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .balloon {
+            flex: 0 0 auto;
+            width: min(88vw, calc(80vh * 220 / 300));
+            height: min(80vh, calc(88vw * 300 / 220));
+            aspect-ratio: 220 / 300;
+            cursor: pointer;
+            line-height: 0;
+        }
+
+        .balloon.popped {
+            pointer-events: none;
+            animation: balloonPop 0.32s ease-out forwards;
+        }
+
+        @keyframes balloonPop {
+            0% { opacity: 1; transform: scale(1); }
+            40% { opacity: 1; transform: scale(1.06); }
+            100% { opacity: 0; transform: scale(1.14); }
+        }
+
+        .count-lockup {
+            position: fixed;
+            top: 1.2vh;
+            left: 0;
+            right: 0;
+            z-index: 25;
+            display: flex;
+            align-items: baseline;
+            justify-content: center;
+            gap: 0.35em;
+            pointer-events: none;
+        }
+
+        .count-lockup[hidden] {
+            display: none !important;
+        }
+
+        .counter {
+            font-size: clamp(44px, 6.4vh, 112px);
+            font-weight: 800;
+            line-height: 1;
+            color: #ffffff;
+            text-shadow:
+                0 4px 0 rgba(255, 77, 109, 0.9),
+                0 12px 28px rgba(0, 0, 0, 0.45);
+        }
+
+        .count-caption,
+        .count-flash-caption {
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        .count-caption {
+            font-size: clamp(20px, 2.8vh, 40px);
+            text-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+        }
+
+        .count-flash {
+            position: fixed;
+            inset: 0;
+            z-index: 30;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+        }
+
+        .count-flash.show {
+            display: flex;
+        }
+
+        .count-flash-number {
+            font-size: clamp(168px, 40vh, 440px);
+            font-weight: 800;
+            line-height: 0.9;
+            color: #ffffff;
+            text-shadow:
+                0 8px 0 rgba(255, 77, 109, 0.85),
+                0 18px 40px rgba(0, 0, 0, 0.4);
+        }
+
+        .count-flash.show .count-flash-number {
+            animation: countIn 0.28s ease-out;
+        }
+
+        .count-flash-caption {
+            margin-top: 0.08em;
+            font-size: clamp(28px, 4vh, 56px);
+            letter-spacing: 0.12em;
+        }
+
+        @keyframes countIn {
+            from { transform: scale(0.82); }
+            to { transform: scale(1); }
+        }
+
+        .gaze-indicator {
+            position: fixed;
+            width: 58px;
+            height: 58px;
+            border: 3px solid rgba(255, 0, 255, 0.9);
+            border-radius: 50%;
+            background: rgba(255, 0, 255, 0.18);
+            box-shadow: 0 0 18px rgba(255, 0, 255, 0.8);
+            pointer-events: none;
+            z-index: 200;
+        }
+
+        #endPage {
+            position: absolute;
+            inset: 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            background: #000000;
+            text-align: center;
+        }
+
+        .celebration {
+            font-size: clamp(52px, 7vw, 90px);
+            color: white;
+            font-weight: bold;
+            margin-bottom: 26px;
+            text-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+        }
+
+        .final-score {
+            font-size: clamp(28px, 4vw, 48px);
+            color: white;
+            background: rgba(255, 255, 255, 0.08);
+            padding: 18px 30px;
+            border-radius: 20px;
+            margin-bottom: 28px;
+            font-weight: bold;
+        }
+
+        .restart-btn {
+            background: linear-gradient(135deg, #ff4d6d, #ff8a1f);
+            color: white;
+            font-size: clamp(26px, 3vw, 36px);
+            font-weight: bold;
+            border: none;
+            border-radius: 30px;
+            padding: 18px 34px;
+            cursor: pointer;
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
+        }
+
+        .restart-btn:focus-visible {
+            outline: 3px solid #ffffff;
+            outline-offset: 4px;
+        }
+
+        .particle {
+            position: fixed;
+            pointer-events: none;
+            z-index: 18;
+        }
+
+        .particle-dot {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            animation: particleFly 0.9s ease-out forwards;
+        }
+
+        @keyframes particleFly {
+            0% {
+                opacity: 1;
+                transform: translate(0, 0) scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(var(--tx), var(--ty)) scale(0);
+            }
+        }
+
+        .confetti {
+            position: fixed;
+            width: 16px;
+            height: 16px;
+            pointer-events: none;
+            z-index: 50;
+            animation: confettiFall 3s linear forwards;
+        }
+
+        @keyframes confettiFall {
+            to {
+                opacity: 0;
+                transform: translateY(105vh) rotate(540deg);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="gaze-indicator" id="gazeIndicator" style="display:none;"></div>
+
+    <div id="startPage">
+        <button type="button" id="startBalloon" class="start-balloon" aria-label="氣球，注視或點擊開始"></button>
+    </div>
+
+    <div id="gamePage">
+        <div id="countLockup" class="count-lockup" aria-live="polite" hidden>
+            <div id="counter" class="counter"></div>
+            <div class="count-caption">已戳破</div>
+        </div>
+        <div id="countFlash" class="count-flash" aria-hidden="true">
+            <div id="countFlashNumber" class="count-flash-number"></div>
+            <div class="count-flash-caption">已戳破</div>
+        </div>
+        <div id="gameContainer" class="game-container"></div>
+    </div>
+
+    <div id="endPage">
+        <div class="celebration">🎉 完成！ 🎉</div>
+        <div class="final-score">總共完成 20 個氣球</div>
+        <button type="button" class="restart-btn" onclick="location.reload()">再玩一次</button>
+    </div>
+
+    <script>
+        const TOTAL_BALLOONS = 20;
+        const GAZE_DURATION = 200;
+        const COUNT_HOLD_MS = 1000;
+        const END_HOLD_MS = 1600;
+
+        const CANTONESE_NUMBERS = {
+            1: '一', 2: '二', 3: '三', 4: '四', 5: '五',
+            6: '六', 7: '七', 8: '八', 9: '九', 10: '十',
+            11: '十一', 12: '十二', 13: '十三', 14: '十四', 15: '十五',
+            16: '十六', 17: '十七', 18: '十八', 19: '十九', 20: '二十'
+        };
+
+        const BALLOON_COLORS = [
+            { body: '#FF4D6D', dark: '#C9184A', light: '#FFD0DA' },
+            { body: '#FF8A1F', dark: '#D35400', light: '#FFE0C2' },
+            { body: '#FFD23F', dark: '#C88800', light: '#FFF4C4' },
+            { body: '#3DDC97', dark: '#0E9F6E', light: '#D6FFEF' },
+            { body: '#3DB7FF', dark: '#0B7AC4', light: '#D9F3FF' },
+            { body: '#A06BFF', dark: '#6D28D9', light: '#E6D9FF' },
+            { body: '#FF5CB8', dark: '#DB2777', light: '#FFD6EF' },
+            { body: '#2EE6D6', dark: '#0F766E', light: '#D5FFFA' }
+        ];
+
+        const START_COLOR = { body: '#FF4B6E', dark: '#E11D48', light: '#FFD5DE' };
+
+        let poppedCount = 0;
+        let gameStarted = false;
+        let finishing = false;
+        let mouseX = 0;
+        let mouseY = 0;
+        let currentGazeTarget = null;
+        let gazeRafId = null;
+        let gazeStartTime = null;
+        let activeAudioContext = null;
+        let musicStarted = false;
+        let cantoneseVoice = null;
+        let voicesReady = false;
+
+        const startBalloon = document.getElementById('startBalloon');
+        startBalloon.innerHTML = balloonSVG(START_COLOR, 'startBalloonGrad');
+
+        function balloonSVG(color, gradientId) {
+            return `
+                <svg viewBox="0 0 220 300" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <defs>
+                        <radialGradient id="${gradientId}" cx="36%" cy="32%" r="70%">
+                            <stop offset="0%" stop-color="${color.light}"/>
+                            <stop offset="42%" stop-color="${color.body}"/>
+                            <stop offset="100%" stop-color="${color.dark}"/>
+                        </radialGradient>
+                    </defs>
+                    <path d="M110 228 C128 250, 94 266, 118 292" fill="none" stroke="#f7f7f7" stroke-width="4" stroke-linecap="round"/>
+                    <path d="M110 208 L99 230 L121 230 Z" fill="${color.dark}"/>
+                    <path d="M110 14
+                             C164 14, 198 58, 198 114
+                             C198 172, 162 210, 126 222
+                             C119 225, 115 234, 110 242
+                             C105 234, 101 225, 94 222
+                             C58 210, 22 172, 22 114
+                             C22 58, 56 14, 110 14 Z" fill="url(#${gradientId})"/>
+                    <ellipse cx="76" cy="78" rx="22" ry="32" fill="#ffffff" opacity="0.55" transform="rotate(-22 76 78)"/>
+                    <ellipse cx="68" cy="66" rx="8" ry="13" fill="#ffffff" opacity="0.9" transform="rotate(-22 68 66)"/>
+                </svg>
+            `;
+        }
+
+        function initAudioContext() {
+            try {
+                if (!activeAudioContext) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    activeAudioContext = new AudioCtx();
+                }
+
+                if (activeAudioContext.state === 'suspended') {
+                    activeAudioContext.resume().then(() => {
+                        playBackgroundMusic();
+                    }).catch(() => {});
+                } else {
+                    playBackgroundMusic();
+                }
+            } catch (e) {
+                console.log('音訊初始化錯誤：', e);
+            }
+        }
+
+        function init() {
+            bindStartBalloon();
+            updateGazeIndicator();
+
+            document.addEventListener('mousemove', (e) => {
+                mouseX = e.clientX;
+                mouseY = e.clientY;
+                updateGazeIndicator();
+
+                const gamePage = document.getElementById('gamePage');
+                if (gamePage.style.display && gamePage.style.display !== 'none') {
+                    handleGazeFromMouse(mouseX, mouseY);
+                    return;
+                }
+
+                if (document.getElementById('endPage').style.display === 'flex') return;
+
+                const hit = document.elementFromPoint(mouseX, mouseY);
+                if (hit && (hit === startBalloon || startBalloon.contains(hit))) {
+                    startGazeTimer(startBalloon);
+                } else if (currentGazeTarget === startBalloon) {
+                    stopGazeTimer();
+                }
+            });
+
+            const unlockAudio = () => {
+                initAudioContext();
+                try {
+                    if (window.speechSynthesis) window.speechSynthesis.getVoices();
+                } catch (e) {}
+                document.removeEventListener('pointerdown', unlockAudio);
+                document.removeEventListener('keydown', unlockAudio);
+            };
+            document.addEventListener('pointerdown', unlockAudio, { once: true });
+            document.addEventListener('keydown', unlockAudio, { once: true });
+        }
+
+        function bindStartBalloon() {
+            startBalloon.addEventListener('mouseenter', () => {
+                startGazeTimer(startBalloon);
+            });
+            startBalloon.addEventListener('mouseleave', () => {
+                if (currentGazeTarget === startBalloon) stopGazeTimer();
+            });
+            startBalloon.addEventListener('click', startGame);
+        }
+
+        function startGame() {
+            if (gameStarted) return;
+            gameStarted = true;
+            stopGazeTimer();
+            initAudioContext();
+
+            try {
+                if (activeAudioContext && activeAudioContext.state === 'suspended') {
+                    activeAudioContext.resume();
+                }
+            } catch (e) {}
+
+            waitForVoices().then(() => {
+                try {
+                    if ('speechSynthesis' in window) {
+                        const warmup = new SpeechSynthesisUtterance(' ');
+                        warmup.volume = 0;
+                        warmup.rate = 10;
+                        if (cantoneseVoice) warmup.voice = cantoneseVoice;
+                        warmup.lang = cantoneseVoice?.lang || 'zh-HK';
+                        window.speechSynthesis.speak(warmup);
+                        setTimeout(() => window.speechSynthesis.cancel(), 20);
+                    }
+                } catch (e) {}
+            });
+
+            document.getElementById('startPage').style.display = 'none';
+            document.getElementById('gamePage').style.display = 'block';
+            poppedCount = 0;
+            showBalloon();
+        }
+
+        function showBalloon() {
+            if (finishing || poppedCount >= TOTAL_BALLOONS) return;
+
+            const container = document.getElementById('gameContainer');
+            container.innerHTML = '';
+            document.getElementById('countFlash').classList.remove('show');
+
+            const color = BALLOON_COLORS[poppedCount % BALLOON_COLORS.length];
+            const balloon = document.createElement('div');
+            balloon.className = 'balloon';
+            balloon.setAttribute('role', 'img');
+            balloon.setAttribute('aria-label', '氣球');
+            balloon._color = color;
+            balloon.innerHTML = balloonSVG(color, 'playBalloonGrad' + poppedCount);
+
+            balloon.addEventListener('mouseenter', () => startGazeTimer(balloon));
+            balloon.addEventListener('mouseleave', () => {
+                if (currentGazeTarget === balloon) stopGazeTimer();
+            });
+
+            container.appendChild(balloon);
+            requestAnimationFrame(() => handleGazeFromMouse(mouseX, mouseY));
+        }
+
+        function showCount(n) {
+            const lockup = document.getElementById('countLockup');
+            const counter = document.getElementById('counter');
+            counter.textContent = String(n);
+            lockup.hidden = false;
+            lockup.setAttribute('aria-label', `已戳破 ${n} 個氣球`);
+
+            document.getElementById('countFlashNumber').textContent = String(n);
+            const flash = document.getElementById('countFlash');
+            flash.classList.remove('show');
+            void flash.offsetWidth;
+            flash.classList.add('show');
+        }
+
+        function handleGazeFromMouse(x, y) {
+            const gamePage = document.getElementById('gamePage');
+            if (!gamePage.style.display || gamePage.style.display === 'none') return;
+
+            const hit = document.elementFromPoint(x, y);
+            const balloon = hit && hit.closest ? hit.closest('.balloon') : null;
+            if (balloon && !balloon.classList.contains('popped')) {
+                startGazeTimer(balloon);
+            } else if (currentGazeTarget && currentGazeTarget !== startBalloon) {
+                stopGazeTimer();
+            }
+        }
+
+        function startGazeTimer(element) {
+            if (!element || element.classList.contains('popped')) return;
+            if (element === startBalloon && gameStarted) return;
+            if (element !== startBalloon && !element.classList.contains('balloon')) return;
+            if (currentGazeTarget === element && gazeRafId) return;
+
+            stopGazeTimer();
+            currentGazeTarget = element;
+            gazeStartTime = performance.now();
+
+            const tick = () => {
+                if (!currentGazeTarget || !gazeStartTime) return;
+                const elapsed = performance.now() - gazeStartTime;
+                const progress = Math.min(elapsed / GAZE_DURATION, 1);
+                applyGazeFeedback(currentGazeTarget, progress);
+                if (elapsed >= GAZE_DURATION) {
+                    triggerGazeComplete();
+                    return;
+                }
+                gazeRafId = requestAnimationFrame(tick);
+            };
+
+            gazeRafId = requestAnimationFrame(tick);
+        }
+
+        function applyGazeFeedback(el, progress) {
+            const scale = el === startBalloon ? 1 + progress * 0.12 : 1 + progress * 0.02;
+            el.style.transform = `scale(${scale})`;
+            const glow = 6 + progress * 14;
+            el.style.filter = `brightness(${1 + progress * 0.22}) drop-shadow(0 0 ${glow}px rgba(255,255,255,0.45))`;
+        }
+
+        function stopGazeTimer() {
+            if (gazeRafId) {
+                cancelAnimationFrame(gazeRafId);
+                gazeRafId = null;
+            }
+            if (currentGazeTarget && !currentGazeTarget.classList.contains('popped')) {
+                currentGazeTarget.style.transform = '';
+                currentGazeTarget.style.filter = '';
+            }
+            currentGazeTarget = null;
+            gazeStartTime = null;
+        }
+
+        function triggerGazeComplete() {
+            const target = currentGazeTarget;
+            if (!target) return;
+
+            if (gazeRafId) {
+                cancelAnimationFrame(gazeRafId);
+                gazeRafId = null;
+            }
+            currentGazeTarget = null;
+            gazeStartTime = null;
+
+            if (!target.classList.contains('popped')) {
+                target.style.transform = '';
+                target.style.filter = '';
+            }
+
+            if (target === startBalloon) {
+                startGame();
+                return;
+            }
+
+            if (target.classList.contains('balloon')) {
+                popBalloon(target);
+            }
+        }
+
+        function popBalloon(balloon) {
+            if (!balloon || balloon.classList.contains('popped') || finishing) return;
+
+            balloon.classList.add('popped');
+            balloon.setAttribute('aria-hidden', 'true');
+            playPopSound();
+            createExplosion(balloon, balloon._color || BALLOON_COLORS[0]);
+
+            poppedCount += 1;
+            const n = poppedCount;
+
+            // Let the pop finish, then show the count on its own before the next balloon.
+            setTimeout(() => {
+                if (balloon.isConnected) balloon.remove();
+                showCount(n);
+                speakNumber(n);
+
+                if (n >= TOTAL_BALLOONS) {
+                    finishing = true;
+                    setTimeout(endGame, END_HOLD_MS);
+                    return;
+                }
+
+                setTimeout(showBalloon, COUNT_HOLD_MS);
+            }, 340);
+        }
+
+        function endGame() {
+            stopGazeTimer();
+            document.getElementById('gamePage').style.display = 'none';
+            document.getElementById('endPage').style.display = 'flex';
+            document.querySelector('.final-score').textContent = `總共完成 ${TOTAL_BALLOONS} 個氣球`;
+            createConfetti();
+            playCelebrationSound();
+            speakText(`全部完成，總共有${TOTAL_BALLOONS}個氣球`);
+        }
+
+        function createExplosion(balloonElement, color) {
+            const rect = balloonElement.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            const colors = [color.body, color.dark, color.light, '#ffffff', '#ffe56b'];
+            const reach = Math.max(rect.width, rect.height) * 0.55;
+
+            for (let i = 0; i < 32; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = centerX + 'px';
+                particle.style.top = centerY + 'px';
+
+                const dot = document.createElement('div');
+                dot.className = 'particle-dot';
+                dot.style.backgroundColor = colors[i % colors.length];
+
+                const angle = (i / 32) * Math.PI * 2;
+                const distance = reach * (0.45 + Math.random() * 0.7);
+                dot.style.setProperty('--tx', Math.cos(angle) * distance + 'px');
+                dot.style.setProperty('--ty', Math.sin(angle) * distance + 'px');
+
+                particle.appendChild(dot);
+                document.body.appendChild(particle);
+                setTimeout(() => particle.remove(), 900);
+            }
+        }
+
+        function createConfetti() {
+            const confettiColors = ['#FF4D6D', '#FF8A1F', '#FFD23F', '#3DDC97', '#3DB7FF', '#A06BFF', '#FF5CB8', '#FFFFFF'];
+            for (let i = 0; i < 56; i++) {
+                const c = document.createElement('div');
+                c.className = 'confetti';
+                c.style.left = Math.random() * window.innerWidth + 'px';
+                c.style.top = '-24px';
+                c.style.backgroundColor = confettiColors[i % confettiColors.length];
+                c.style.animationDuration = (2.2 + Math.random() * 1.8) + 's';
+                c.style.animationDelay = (Math.random() * 0.35) + 's';
+                document.body.appendChild(c);
+                setTimeout(() => c.remove(), 4500);
+            }
+        }
+
+        function playBackgroundMusic() {
+            if (musicStarted) return;
+            try {
+                if (!activeAudioContext) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    activeAudioContext = new AudioCtx();
+                }
+
+                const ctx = activeAudioContext;
+                const notes = [440, 494, 523, 587, 659, 587, 523, 494];
+                let nextStart = ctx.currentTime + 0.02;
+                musicStarted = true;
+
+                function playLoop() {
+                    notes.forEach((freq, idx) => {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+
+                        osc.type = 'sine';
+                        osc.frequency.value = freq;
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+
+                        const t = nextStart + idx * 0.18;
+                        gain.gain.setValueAtTime(0.15, t);
+                        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+                        osc.start(t);
+                        osc.stop(t + 0.16);
+                    });
+
+                    nextStart += 1.5;
+                    setTimeout(playLoop, 1500);
+                }
+
+                playLoop();
+            } catch (e) {
+                musicStarted = false;
+                console.log('背景音樂錯誤：', e);
+            }
+        }
+
+        function playPopSound() {
+            try {
+                if (!activeAudioContext) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    activeAudioContext = new AudioCtx();
+                }
+
+                const ctx = activeAudioContext;
+                const now = ctx.currentTime;
+                const configs = [
+                    { type: 'sine', f1: 1200, f2: 200, gain: 0.85, dur: 0.18 },
+                    { type: 'sine', f1: 300, f2: 50, gain: 0.95, dur: 0.22 },
+                    { type: 'sine', f1: 800, f2: 160, gain: 0.72, dur: 0.13 },
+                    { type: 'square', f1: 2000, f2: 700, gain: 0.65, dur: 0.09 }
+                ];
+
+                configs.forEach((cfg, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = cfg.type;
+                    osc.frequency.setValueAtTime(cfg.f1, now + idx * 0.02);
+                    osc.frequency.exponentialRampToValueAtTime(cfg.f2, now + idx * 0.02 + cfg.dur);
+                    gain.gain.setValueAtTime(cfg.gain, now + idx * 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.02 + cfg.dur);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + idx * 0.02);
+                    osc.stop(now + idx * 0.02 + cfg.dur);
+                });
+            } catch (e) {
+                console.log('爆破音效錯誤：', e);
+            }
+        }
+
+        function playCelebrationSound() {
+            try {
+                if (!activeAudioContext) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    activeAudioContext = new AudioCtx();
+                }
+
+                const ctx = activeAudioContext;
+                const now = ctx.currentTime;
+                const notes = [523.25, 659.25, 783.99, 1046.5, 1046.5, 783.99, 659.25];
+
+                notes.forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.value = freq;
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    const t = now + idx * 0.15;
+                    gain.gain.setValueAtTime(0.35, t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+                    osc.start(t);
+                    osc.stop(t + 0.28);
+                });
+            } catch (e) {
+                console.log('結束音效錯誤：', e);
+            }
+        }
+
+        function loadCantoneseVoice() {
+            if (!('speechSynthesis' in window)) return null;
+
+            const voices = window.speechSynthesis.getVoices() || [];
+            cantoneseVoice =
+                voices.find(v => /^zh-HK$/i.test(v.lang)) ||
+                voices.find(v => /^yue[-_]HK$/i.test(v.lang)) ||
+                voices.find(v => /zh[-_]HK/i.test(v.lang)) ||
+                voices.find(v => /yue/i.test(v.lang)) ||
+                voices.find(v => /Cantonese|粵語|廣東話/i.test(v.name)) ||
+                null;
+
+            voicesReady = voices.length > 0;
+            return cantoneseVoice;
+        }
+
+        function waitForVoices(timeout = 2500) {
+            return new Promise(resolve => {
+                if (!('speechSynthesis' in window)) {
+                    resolve(null);
+                    return;
+                }
+
+                const existing = loadCantoneseVoice();
+                if (existing) {
+                    resolve(existing);
+                    return;
+                }
+
+                let finished = false;
+                const finish = () => {
+                    if (finished) return;
+                    finished = true;
+                    window.speechSynthesis.removeEventListener('voiceschanged', onChanged);
+                    resolve(loadCantoneseVoice());
+                };
+                const onChanged = () => {
+                    if (loadCantoneseVoice()) finish();
+                };
+
+                window.speechSynthesis.addEventListener('voiceschanged', onChanged);
+                const timer = setInterval(() => {
+                    if (loadCantoneseVoice()) {
+                        clearInterval(timer);
+                        finish();
+                    }
+                }, 100);
+                setTimeout(() => {
+                    clearInterval(timer);
+                    finish();
+                }, timeout);
+            });
+        }
+
+        async function speakText(text) {
+            try {
+                if (!('speechSynthesis' in window)) {
+                    console.log('此瀏覽器不支援粵語語音');
+                    return;
+                }
+
+                if (!voicesReady || !cantoneseVoice) {
+                    await waitForVoices();
+                }
+
+                window.speechSynthesis.resume();
+                const u = new SpeechSynthesisUtterance(String(text));
+
+                if (cantoneseVoice) {
+                    u.voice = cantoneseVoice;
+                    u.lang = cantoneseVoice.lang || 'zh-HK';
+                } else {
+                    u.lang = 'zh-HK';
+                }
+
+                u.rate = 0.90;
+                u.pitch = 1.08;
+                u.volume = 1.0;
+                u.onerror = (event) => {
+                    console.log('粵語語音播放錯誤：', event.error);
+                    try { window.speechSynthesis.resume(); } catch (e) {}
+                };
+
+                window.speechSynthesis.cancel();
+                setTimeout(() => {
+                    try {
+                        window.speechSynthesis.resume();
+                        window.speechSynthesis.speak(u);
+                    } catch (e) {
+                        console.log('粵語語音錯誤：', e);
+                    }
+                }, 40);
+            } catch (e) {
+                console.log('語音錯誤：', e);
+            }
+        }
+
+        function speakNumber(value) {
+            const text = CANTONESE_NUMBERS[value] || String(value);
+            speakText(text);
+        }
+
+        function updateGazeIndicator() {
+            const indicator = document.getElementById('gazeIndicator');
+            indicator.style.left = (mouseX - 29) + 'px';
+            indicator.style.top = (mouseY - 29) + 'px';
+        }
+
+        if ('speechSynthesis' in window) {
+            loadCantoneseVoice();
+            window.speechSynthesis.addEventListener('voiceschanged', () => {
+                loadCantoneseVoice();
+            });
+        }
+
+        init();
+    </script>
+</body>
+</html>
